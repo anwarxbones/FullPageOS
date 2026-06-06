@@ -1,0 +1,25 @@
+###############################################################################
+# Zento print-server module — knobs the chroot script reads.
+#
+# Operator-edited identity files (/boot/firmware/zento-printserver.txt
+# and /boot/firmware/zento-device.txt) ship as blank templates; the
+# templates live under filesystem/boot/ and are unpacked at build time.
+
+# Where to clone the agent from + which ref to check out. Override via
+# src/config.local if you want a fork or a feature branch baked in.
+[ -n "$ZENTO_PRINTSERVER_REPO" ]   || ZENTO_PRINTSERVER_REPO=https://github.com/anwarxbones/zento-printserver.git
+[ -n "$ZENTO_PRINTSERVER_BRANCH" ] || ZENTO_PRINTSERVER_BRANCH=main
+
+# Install location on the Pi. Matches the WorkingDirectory in the
+# systemd unit — change one, change both.
+[ -n "$ZENTO_PRINTSERVER_INSTALL_DIR" ] || ZENTO_PRINTSERVER_INSTALL_DIR=/opt/zento-printserver
+
+# Node major version. Pinned because the upstream NodeSource repo
+# advances and a Pi field-deploy shouldn't surprise-upgrade.
+[ -n "$ZENTO_PRINTSERVER_NODE_MAJOR" ] || ZENTO_PRINTSERVER_NODE_MAJOR=20
+
+# Set to "no" to skip baking the Chromium kiosk autostart (the
+# fullpageos module still installs Chromium because of GUI shared
+# dependencies — this flag controls whether it autostarts on boot).
+# Default no — a fresh print-server flash should boot to console.
+[ -n "$ZENTO_PRINTSERVER_DISABLE_KIOSK" ] || ZENTO_PRINTSERVER_DISABLE_KIOSK=yes

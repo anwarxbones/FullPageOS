@@ -1,0 +1,18 @@
+# Per-Pi device config consumed once on first boot by
+# zento-device-init.service. Both lines are optional; blank or
+# left at the placeholder skips that step.
+#
+# HOSTNAME — what the Pi should call itself on the LAN + tailnet
+#            (eg. forestp-ptr, glenview-ptr). Letters, digits, hyphens.
+# TS_AUTHKEY — Tailscale auth key (reusable, ephemeral, or
+#              pre-approved). Generate at
+#              https://login.tailscale.com/admin/settings/keys
+#              Used once, then this file becomes a no-op even if
+#              left populated (the service marks itself done).
+#
+# After editing, eject the SD card and boot the Pi. Once the device
+# init runs to completion you can wipe the values if you want — the
+# done-marker stops the service from re-running.
+
+HOSTNAME=
+TS_AUTHKEY=

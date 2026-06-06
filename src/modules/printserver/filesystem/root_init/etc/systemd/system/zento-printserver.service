@@ -1,0 +1,26 @@
+# Zento POS print agent — systemd unit (image-baked copy).
+#
+# Mirrors deploy/zento-printserver.service in the agent repo. Keep
+# the two in sync — drift means a re-flash behaves differently than
+# a live scp-deploy.
+
+[Unit]
+Description=Zento POS Print Server Agent
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=pi
+Group=pi
+WorkingDirectory=/opt/zento-printserver
+ExecStart=/usr/bin/node /opt/zento-printserver/src/index.js
+Environment=NODE_ENV=production
+Environment=ZENTO_CONFIG=/boot/firmware/zento-printserver.txt
+Restart=always
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

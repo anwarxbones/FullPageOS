@@ -1,0 +1,82 @@
+#!/usr/bin/env bash
+# Zento print-server module — runs inside the CustomPiOS chroot.
+#
+# Lays down:
+#   - Node.js (LTS) from NodeSource
+#   - /opt/zento-printserver — clone + production install of the agent
+#   - tailscale (official apt repo)
+#   - systemd units for the agent + the first-boot device init
+#   - operator-edited identity templates on /boot/firmware/
+#
+# Idempotent within a chroot pass — re-running won't double-install.
+
+set -x
+set -e
+
+source /common.sh
+
+# CustomPiOS unpacks anything under filesystem/<target>/ to /<target>.
+# We split into boot/ (operator-edited templates land on /boot/firmware
+# at first boot via the standard pi-gen cmdline) and root_init/ (the
+# main rootfs overlay — systemd units, scripts).
+unpack /filesystem/boot /"${BASE_BOOT_MOUNT_PATH}"
+unpack /filesystem/root_init /
+
+apt-get update
+
+# --- Node.js LTS from NodeSource --------------------------------------
+# The Debian-shipped node is too old for the agent (ESM + node:fs
+# subpath specifiers). Pin to the configured major so a future
+# NodeSource roll doesn't silently bump everyone in the field.
+apt-get install -y curl ca-certificates gnupg
+curl -fsSL "https://deb.nodesource.com/setup_${ZENTO_PRINTSERVER_NODE_MAJOR}.x" | bash -
+apt-get install -y nodejs git
+
+# --- Tailscale (official apt repo) ------------------------------------
+# First-boot service activates it using the auth key from
+# /boot/firmware/zento-device.txt. Installing here keeps the image
+# self-contained so the operator doesn't need internet at flash time
+# beyond the auth-key paste.
+curl -fsSL https://pkgs.tailscale.com/stable/raspbian/bookworm.noarmor.gpg \
+  | tee /usr/share/keyrings/tailscale-archive-keyring.gpg > /dev/null
+curl -fsSL https://pkgs.tailscale.com/stable/raspbian/bookworm.tailscale-keyring.list \
+  | tee /etc/apt/sources.list.d/tailscale.list
+apt-get update
+apt-get install -y tailscale
+
+# --- Agent install ----------------------------------------------------
+git clone --depth=1 --branch "${ZENTO_PRINTSERVER_BRANCH}" \
+  "${ZENTO_PRINTSERVER_REPO}" "${ZENTO_PRINTSERVER_INSTALL_DIR}"
+
+pushd "${ZENTO_PRINTSERVER_INSTALL_DIR}" > /dev/null
+# --omit=dev keeps the image lean; the agent has no runtime devDeps.
+npm ci --omit=dev
+popd > /dev/null
+
+# Agent runs as the default pi user (matches the systemd unit). Pi
+# owns the install dir so npm cache writes (logo bitmap, etc.) work
+# without sudo.
+chown -R pi:pi "${ZENTO_PRINTSERVER_INSTALL_DIR}"
+
+# Cache dir for the printer map. Pre-create + chown so the first
+# boot's config-pull writes succeed even before any printer fires.
+mkdir -p "${ZENTO_PRINTSERVER_INSTALL_DIR}/cache"
+chown pi:pi "${ZENTO_PRINTSERVER_INSTALL_DIR}/cache"
+
+# --- systemd units ----------------------------------------------------
+systemctl enable zento-printserver.service
+systemctl enable zento-device-init.service
+
+# --- Optionally disable the kiosk autostart ---------------------------
+# fullpageos enables the chromium kiosk via the gui module. A print-
+# server Pi has no display attached and the kiosk just burns CPU.
+# Yank the autostart symlink — the user can re-enable manually if
+# they ever want kiosk + print on the same box.
+if [ "${ZENTO_PRINTSERVER_DISABLE_KIOSK}" == "yes" ]; then
+    # The GUI run_onepageos script is launched by the gui module via
+    # the configured GUI_STARTUP_SCRIPT. Replacing it with /bin/true
+    # leaves the boot sequence happy but skips chromium entirely.
+    if [ -e /opt/custompios/scripts/run_onepageos ]; then
+        ln -sf /bin/true /opt/custompios/scripts/run_onepageos
+    fi
+fi

@@ -1,0 +1,11 @@
+{
+  "backendUrl": "https://pos-fp-api.zentopos.com",
+  "reverb": {
+    "key": "PASTE_REVERB_APP_KEY",
+    "host": "ws.zentopos.com",
+    "port": 443,
+    "scheme": "https"
+  },
+  "stationId": 0,
+  "token": "PASTE_STATION_TOKEN"
+}

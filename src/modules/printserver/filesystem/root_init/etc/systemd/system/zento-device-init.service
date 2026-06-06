@@ -1,0 +1,19 @@
+# One-shot first-boot init — applies hostname + brings up tailscale
+# from /boot/firmware/zento-device.txt. Marks itself done so the
+# operator can re-edit the file later without re-triggering.
+
+[Unit]
+Description=Zento device first-boot init (hostname + tailscale)
+After=network-online.target tailscaled.service
+Wants=network-online.target tailscaled.service
+ConditionPathExists=!/var/lib/zento/device-init.done
+
+[Service]
+Type=oneshot
+ExecStart=/opt/zento/first-boot-device.sh
+RemainAfterExit=no
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target
